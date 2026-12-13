@@ -8,8 +8,7 @@ const { config } = useRealtime()
 // Escala compartida con la letra (configChange del server)
 const fontScale = computed(() => config.value.fontSize / 100)
 
-const repeatCount = ref(20) 
-const isScrollable = ref(true)
+const isScrollable = ref(false)
 // Ancho medido del contenido: debe ser reactivo, offsetWidth del DOM no lo es
 const contentWidth = ref(0)
 
@@ -20,27 +19,15 @@ const measureRef = ref<HTMLElement | null>(null)
 const updateMetrics = () => {
   if (typeof window === 'undefined' || !measureRef.value) return
 
-  const width = measureRef.value.offsetWidth
+  const width = measureRef.value.getBoundingClientRect().width
   if (!width) return
   contentWidth.value = width
-
-  if (width <= (window.innerWidth - 50)) {
-    isScrollable.value = false
-    repeatCount.value = 1
-  } else {
-    isScrollable.value = true
-    const itemsPerScreen = Math.ceil(window.innerWidth / width)
-    repeatCount.value = Math.min(Math.max(itemsPerScreen * 2, 5), 30)
-  }
+  isScrollable.value = width > window.innerWidth - 50
 }
 
-// Velocidad constante en px/s: depende del ancho de UNA repetición más el hueco,
-// recalculada cada vez que cambia el contenido medido
-const duration = computed(() => {
-  if (!contentWidth.value) return 20
-  const speedPxPerSec = 150
-  return (contentWidth.value * repeatCount.value) / speedPxPerSec
-})
+// Cada vuelta recorre una copia completa, incluidos sus márgenes.
+const speedPxPerSec = 150
+const duration = computed(() => contentWidth.value / speedPxPerSec)
 
 let observer: ResizeObserver | undefined
 
@@ -70,16 +57,14 @@ onUnmounted(() => {
   <div class="lower-root fixed left-0 right-0 bottom-0 z-50" :style="{ '--fs': fontScale }">
   <div class="relative bg-white text-neutral-950 overflow-hidden py-4">
     <Transition name="announcement-fade" mode="out-in">
-      <div :key="text" class="marquee-container w-full whitespace-nowrap text-center">
+      <div :key="text" class="marquee-container w-full whitespace-nowrap text-center"
+        :class="isScrollable ? 'justify-start' : 'justify-center'">
         <div 
           class="inline-block announcement-text font-extrabold uppercase"
           :class="{ 'animate-scroll': isScrollable }"
-          :style="isScrollable ? { 
-            animationDuration: `${duration}s`,
-            animationDelay: '-10s'
-          } : {}"
+          :style="isScrollable ? { animationDuration: `${duration}s` } : {}"
         >
-          <span class="announcement-gap inline-flex items-center gap-[0.3em]" v-for="i in repeatCount" :key="i">
+          <span class="announcement-gap inline-flex items-center gap-[0.3em]" v-for="i in (isScrollable ? 2 : 1)" :key="i">
               <template v-for="(segment, idx) in parsedContent" :key="idx">
                   <img 
                       v-if="segment.type === 'image'" 
@@ -145,20 +130,18 @@ onUnmounted(() => {
   height: var(--fsz-lyric);
   display: flex;
   align-items: center;
-  justify-content: center;
 }
 
 .animate-scroll {
   animation: scroll linear infinite;
+  /* Mantener el comienzo visible mientras entra la franja. */
+  animation-delay: 1s;
 }
 
+/* La segunda copia ocupa el lugar de la primera al reiniciar el ciclo. */
 @keyframes scroll {
-  0% {
-    transform: translateX(100vw);
-  }
-  100% {
-    transform: translateX(-100%);
-  }
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 .announcement-text {
   font-family: 'Outfit', sans-serif;
