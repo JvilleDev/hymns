@@ -33,9 +33,9 @@ const parseHTML = (text: string) => {
   const _ = icons.value
   if (!text) return []
   if (parseCache.has(text)) return parseCache.get(text)!
+  // Sin límite de tamaño: con un tope menor que el historial, cada render lo vaciaba entero.
   const result = originalParseHTML(text)
   parseCache.set(text, result)
-  if (parseCache.size > 100) parseCache.delete(parseCache.keys().next().value)
   return result
 }
 
@@ -147,8 +147,10 @@ onUnmounted(() => {
   disconnect()
 })
 
-const formatTimeAgo = (date: Date | string | number) => {
-  return useTimeAgo(date, {
+// Un solo reloj: useTimeAgo dentro del render creaba un temporizador nuevo por anuncio en cada repintado.
+const now = useNow({ interval: 30_000 })
+const timeAgo = (date: string | number | Date) => {
+  return formatTimeAgo(new Date(date), {
     messages: {
       justNow: 'justo ahora',
       past: (n: string) => n.match(/\d/) ? `hace ${n}` : n,
@@ -162,7 +164,7 @@ const formatTimeAgo = (date: Date | string | number) => {
       second: (n: number) => `${n} s`,
       invalid: 'Fecha inválida',
     } as any
-  }).value
+  }, now.value)
 }
 
 const displayTopic = computed(() => {
@@ -212,6 +214,7 @@ const generatePdf = () => {
           <button
             v-for="item in history"
             :key="item.id"
+            v-memo="[item, selectedHistoryId === item.id, announcement.active && session.live && announcement.text === item.text, timeAgo(item.createdAt), icons]"
             @click="selectHistory(item)"
             class="w-full text-left px-5 py-3 rounded-lg transition-all group"
             :class="[
@@ -224,7 +227,7 @@ const generatePdf = () => {
           >
             <div class="flex items-center gap-2 mb-1.5">
               <span class="text-[9px] font-bold text-neutral-300 uppercase tracking-widest">
-                {{ formatTimeAgo(new Date(item.createdAt)) }}
+                {{ timeAgo(item.createdAt) }}
               </span>
               <Transition name="badge" mode="out-in">
                 <span v-if="selectedHistoryId === item.id" key="showing"
@@ -375,6 +378,7 @@ const generatePdf = () => {
           <div
             v-for="(item, idx) in history"
             :key="item.id"
+            v-memo="[item, idx === 0, announcement.active, announcement.active && session.live && announcement.text === item.text, timeAgo(item.createdAt), icons]"
             class="w-full text-left px-3 py-3 rounded-xl transition-all"
             :class="[
               announcement.active && session.live && announcement.text === item.text
@@ -386,7 +390,7 @@ const generatePdf = () => {
           >
             <div class="flex items-center gap-2 mb-1.5">
               <span class="text-[9px] font-bold text-neutral-300 uppercase tracking-widest">
-                {{ formatTimeAgo(new Date(item.createdAt)) }}
+                {{ timeAgo(item.createdAt) }}
               </span>
               <Transition name="badge">
                 <span v-if="announcement.active && session.live && announcement.text === item.text"
@@ -538,7 +542,7 @@ const generatePdf = () => {
       <h1 class="text-xl font-black uppercase mb-1">{{ displayTopic }}</h1>
       <p class="text-[10px] text-neutral-400 mb-4">{{ new Date().toLocaleDateString() }} · {{ history.length }} anuncios</p>
       <div>
-        <div v-for="item in history" :key="item.id" class="print-item flex gap-3 border-b border-neutral-200 py-2">
+        <div v-for="item in history" :key="item.id" v-memo="[item, icons]" class="print-itemflex gap-3 border-b border-neutral-200 py-2">
           <span class="w-11 shrink-0 whitespace-nowrap text-[10px] font-mono tabular-nums text-neutral-400 pt-0.5">
             {{ new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) }}
           </span>

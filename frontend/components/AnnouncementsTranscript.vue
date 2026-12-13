@@ -6,8 +6,7 @@ const emit = defineEmits<{ copy: [text: string] }>()
 // Solo este panel se actualiza con cada parcial del reconocimiento de voz.
 const { transcription, setTranscriptionActive } = useRealtime()
 const visible = useBreakpoints(breakpointsTailwind, { ssrWidth: breakpointsTailwind.lg }).greaterOrEqual('lg')
-const MAX_TRANSCRIPTION_LENGTH = 5000
-const transcriptionHistory = computed(() => (transcription.value.final || '').slice(-MAX_TRANSCRIPTION_LENGTH))
+const transcriptionHistory = computed(() => transcription.value.final || '')
 
 const copyLastParagraph = () => {
   const last = transcriptionHistory.value.trimEnd().split('\n').pop()

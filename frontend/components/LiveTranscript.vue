@@ -24,7 +24,14 @@ const BOTTOM_THRESHOLD = 64
 const scroller = ref<HTMLElement | null>(null)
 const stickToBottom = ref(true)
 
-const paragraphs = computed(() => props.final.split('\n').filter(p => p.trim()))
+// ponytail: solo los últimos párrafos en el DOM; el texto completo sigue disponible al copiar/descargar.
+// La clave es la posición en el texto completo, así al recortar no se repintan todos.
+const MAX_PARAGRAPHS = 40
+const paragraphs = computed(() => {
+  const all = props.final.split('\n').filter(p => p.trim())
+  const start = Math.max(0, all.length - MAX_PARAGRAPHS)
+  return all.slice(start).map((text, i) => ({ id: start + i, text }))
+})
 
 const interimWords = computed(() =>
   props.interim.split(/\s+/).filter(Boolean).map((text, i) => ({ id: `i-${i}`, text }))
@@ -70,19 +77,19 @@ onMounted(() => nextTick(() => scrollToBottom()))
 
       <div v-else class="mt-auto space-y-5" :class="size === 'lg' ? 'max-w-4xl' : ''">
         <div
-          v-for="(p, i) in paragraphs"
-          :key="i"
-          v-memo="[p, textClass, copyable]"
+          v-for="p in paragraphs"
+          :key="p.id"
+          v-memo="[p.text, textClass, copyable]"
           class="group relative rounded-xl -mx-3 px-3 py-2 transition-colors"
           :class="copyable ? 'hover:bg-foreground/5' : ''"
         >
-          <p :class="[textClass, 'text-muted-foreground whitespace-pre-wrap', copyable ? 'pr-10' : '']">{{ p }}</p>
+          <p :class="[textClass, 'text-muted-foreground whitespace-pre-wrap', copyable ? 'pr-10' : '']">{{ p.text }}</p>
           <button
             v-if="copyable"
             type="button"
             aria-label="Copiar al editor"
             class="absolute top-2 right-2 flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 p-1.5 rounded-lg bg-background text-muted-foreground hover:text-foreground shadow-sm transition-opacity"
-            @click="emit('copy', p)"
+            @click="emit('copy', p.text)"
           >
             <Icon name="tabler:copy" class="size-4" />
           </button>
