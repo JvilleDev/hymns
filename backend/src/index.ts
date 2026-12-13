@@ -148,12 +148,12 @@ wss.on("connection", async (ws, request) => {
     return;
   }
   const connectionId = uuid();
-  // @ts-ignore
-  ws.clientId = clientId;
-  // @ts-ignore
-  ws.connectionId = connectionId;
-  // @ts-ignore
-  ws.isAlive = true;
+  Object.assign(ws, {
+    clientId,
+    connectionId,
+    isAlive: true,
+    partialTranscripts: url.searchParams.get("partialTranscripts") === "1",
+  });
 
   ws.on("pong", () => {
     // @ts-ignore
@@ -293,11 +293,14 @@ setInterval(async () => {
   }
 }, 5000);
 
-function broadcast(clientId: string, data: any) {
-  const wsMsg = JSON.stringify(data);
+function broadcast(clientId: string, message: any, interimOnly = false) {
+  // Serializar el historial completo solo si algún receptor lo necesita.
+  let wsMsg: string | undefined;
+  const partial = interimOnly && JSON.stringify({ ...message, data: { interim: message.data.interim } });
   wss.clients.forEach((ws: any) => {
     if (ws.readyState === 1 && ws.clientId === clientId) {
-      ws.send(wsMsg);
+      if (partial && ws.partialTranscripts) ws.send(partial);
+      else ws.send(wsMsg ??= JSON.stringify(message));
     }
   });
 }
@@ -471,15 +474,17 @@ async function handleWSEvent(clientId: string, connectionId: string, type: strin
       });
       break;
 
-    case "transcriptionUpdate":
+    case "transcriptionUpdate": {
+      const interimOnly = !!data.interim && !to && state.transcription.final === data.final;
       state.transcription.final = data.final;
       state.transcription.interim = data.interim;
       state.lastTranscriptionUpdate = Date.now();
       // FASE 1: red de seguridad — abre si hay texto; si no, mantiene
       if (String(data?.final ?? "").trim() || String(data?.interim ?? "").trim()) openSession(clientId, state);
       else touchSession(state);
-      broadcast(clientId, { type: "transcriptionUpdate", data, from, to });
+      broadcast(clientId, { type: "transcriptionUpdate", data, from, to }, interimOnly);
       break;
+    }
 
     default:
       // Forward any other events (like WebRTC signaling)

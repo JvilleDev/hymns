@@ -5,8 +5,6 @@
 const props = withDefaults(defineProps<{
   final: string
   interim: string
-  /** Recorta el texto final a los últimos N caracteres. */
-  maxLength?: number
   /** Muestra el botón de copiar en cada párrafo (emite `copy`). */
   copyable?: boolean
   size?: 'md' | 'lg'
@@ -14,7 +12,6 @@ const props = withDefaults(defineProps<{
   /** Clases del contenedor con scroll (padding horizontal, etc.). */
   contentClass?: string
 }>(), {
-  maxLength: 0,
   copyable: false,
   size: 'md',
   emptyText: 'Escuchando… aún no hay voz.',
@@ -27,12 +24,7 @@ const BOTTOM_THRESHOLD = 64
 const scroller = ref<HTMLElement | null>(null)
 const stickToBottom = ref(true)
 
-const paragraphs = computed(() => {
-  const text = props.maxLength && props.final.length > props.maxLength
-    ? props.final.slice(-props.maxLength)
-    : props.final
-  return text.split('\n').filter(p => p.trim())
-})
+const paragraphs = computed(() => props.final.split('\n').filter(p => p.trim()))
 
 const interimWords = computed(() =>
   props.interim.split(/\s+/).filter(Boolean).map((text, i) => ({ id: `i-${i}`, text }))
@@ -80,6 +72,7 @@ onMounted(() => nextTick(() => scrollToBottom()))
         <div
           v-for="(p, i) in paragraphs"
           :key="i"
+          v-memo="[p, textClass, copyable]"
           class="group relative rounded-xl -mx-3 px-3 py-2 transition-colors"
           :class="copyable ? 'hover:bg-foreground/5' : ''"
         >

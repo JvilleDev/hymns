@@ -146,7 +146,8 @@ export const useRealtime = () => {
           break
 
         case 'transcriptionUpdate':
-          transcription.value.final = data.final
+          // Los parciales pueden omitir el texto ya confirmado. Una cadena vacía sí lo borra.
+          if (typeof data.final === 'string') transcription.value.final = data.final
           transcription.value.interim = data.interim
           break
 
@@ -165,8 +166,9 @@ export const useRealtime = () => {
 
   const tryWebSocket = async (): Promise<void> => {
     return new Promise(async (resolve, reject) => {
-        const url = await api.getWsUrl()
-        console.log('[Realtime] Intentando WebSocket:', url)
+        const url = new URL(await api.getWsUrl())
+        url.searchParams.set('partialTranscripts', '1')
+        console.log('[Realtime] Intentando WebSocket:', url.pathname)
         
         const ws = new WebSocket(url)
         sharedWS = ws
