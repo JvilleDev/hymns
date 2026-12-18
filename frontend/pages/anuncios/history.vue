@@ -543,7 +543,7 @@ const generatePdf = () => {
       <h1 class="text-xl font-black uppercase mb-1">{{ displayTopic }}</h1>
       <p class="text-[10px] text-neutral-400 mb-4">{{ new Date().toLocaleDateString() }} · {{ history.length }} anuncios</p>
       <div>
-        <div v-for="item in history" :key="item.id" v-memo="[item, icons]" class="print-itemflex gap-3 border-b border-neutral-200 py-2">
+        <div v-for="item in history" :key="item.id" v-memo="[item, icons]" class="print-item flex gap-3 border-b border-neutral-200 py-2">
           <span class="w-11 shrink-0 whitespace-nowrap text-[10px] font-mono tabular-nums text-neutral-400 pt-0.5">
             {{ new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) }}
           </span>
