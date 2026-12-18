@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { formatTimeAgo } from '@vueuse/core'
 import { toast } from 'vue-sonner'
 
 useHead({ title: 'Historial' })
